@@ -1,0 +1,13 @@
+{
+  "name": "windowfull",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "node --check extension/service-worker.js && node --check extension/onboarding.js && node --check extension/e2e.js && node --check extension/lib/session.js",
+    "test": "node --test extension/tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

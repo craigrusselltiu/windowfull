@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check extension
+        run: |
+          npm run lint
+          npm test
+
+      - name: Build native companion
+        run: dotnet build src/Windowfull.Native/Windowfull.Native.csproj --configuration Release
+
+      - name: Test native companion
+        run: dotnet run --project tests/Windowfull.Native.Tests/Windowfull.Native.Tests.csproj --configuration Release
+
+      - name: Publish and package
+        shell: pwsh
+        run: |
+          ./scripts/publish.ps1
+          ./scripts/package.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windowfull-win-x64
+          path: artifacts/package/Windowfull-*-win-x64.zip
+          if-no-files-found: error

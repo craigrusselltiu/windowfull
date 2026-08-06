@@ -1,0 +1,11 @@
+artifacts/
+bin/
+obj/
+node_modules/
+TestResults/
+*.user
+*.suo
+*.pfx
+*.pem
+.DS_Store
+Thumbs.db
