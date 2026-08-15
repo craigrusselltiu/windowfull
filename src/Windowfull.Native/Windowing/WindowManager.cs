@@ -49,7 +49,7 @@ internal sealed class WindowManager(Dispatcher dispatcher) : IDisposable
 
     private static HostResponse Ping(HostRequest request)
     {
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.1";
         return new HostResponse
         {
             Type = "pingResult",
@@ -105,7 +105,7 @@ internal sealed class WindowManager(Dispatcher dispatcher) : IDisposable
 
         if (candidate is null)
         {
-            return HostResponse.Failure(request, "The new Chrome popup could not be matched to a native window.");
+            return HostResponse.Failure(request, "The new browser popup could not be matched to a native window.");
         }
 
         _session = new ChromeWindowSession(
@@ -167,7 +167,7 @@ internal sealed class WindowManager(Dispatcher dispatcher) : IDisposable
 
         if (request.BrowserWindowId is not null && request.BrowserWindowId != _session.BrowserWindowId)
         {
-            throw new InvalidOperationException("The request targeted a different Chrome window.");
+            throw new InvalidOperationException("The request targeted a different browser window.");
         }
     }
 

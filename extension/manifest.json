@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Windowfull",
-  "version": "0.1.0",
-  "description": "Give a Chrome tab the fullscreen feeling while keeping it in a normal, movable window.",
+  "version": "0.1.1",
+  "description": "Give a Chrome or Brave tab the fullscreen feeling while keeping it in a normal, movable window.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyglzdD+75pUEqghqkwbfAcvL/HieimX6I2xaqclTVI3NQbTk/DZiGucKESs78N3uqRoCI8fiHUcdzv7hkBFtLtwACBLDLx2ecgT7Assxd+alYv3O33xk1bQSVfkF3FlcTm+huIxIjuokp1Eot47KMMNR5SHX0pYkQHt23qxIxUNwv1DT2fZoiXgxloqD+qrLcPssS7K/brx73Pk0TQmeyYHwdnY8XRKh2l9l4ih47WxTxetHjQbiTRR0OKLoZWKIQjGDR3M6/B37c1UUAaQUFPWpI9OSdYL3spvaSuRGh3t+FiuIBbeUtszntSjz/Q5jnA+WbG5YGszWfUji5DEceQIDAQAB",
   "permissions": [
     "activeTab",

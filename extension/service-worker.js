@@ -93,7 +93,7 @@ async function notification(title, message) {
   }
 }
 
-async function currentChromeWindow() {
+async function currentBrowserWindow() {
   return chrome.windows.getLastFocused({ populate: true });
 }
 
@@ -107,12 +107,12 @@ async function windowExists(windowId) {
 
 async function enterWindowfull(windowInfo) {
   if (windowInfo.type !== "normal") {
-    throw new Error("Windowfull can only start from a normal Chrome window.");
+    throw new Error("Windowfull can only start from a normal browser window.");
   }
 
   const activeTab = windowInfo.tabs?.find((tab) => tab.active);
   if (!activeTab?.id || !windowInfo.id) {
-    throw new Error("Chrome did not provide an active tab to move.");
+    throw new Error("The browser did not provide an active tab to move.");
   }
 
   const operationId = requestId();
@@ -137,7 +137,7 @@ async function enterWindowfull(windowInfo) {
 
   if (!popup?.id) {
     await sendNative("cancel", { requestId: operationId }).catch(() => {});
-    throw new Error("Chrome created the popup without returning a window ID.");
+    throw new Error("The browser created the popup without returning a window ID.");
   }
 
   const session = createSession(windowInfo, activeTab, popup.id);
@@ -215,7 +215,7 @@ async function focusSession(session) {
 }
 
 async function toggleWindowfull() {
-  const windowInfo = await currentChromeWindow();
+  const windowInfo = await currentBrowserWindow();
   const session = await getSession();
 
   switch (decideToggle(session, windowInfo.id)) {

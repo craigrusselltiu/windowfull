@@ -29,12 +29,12 @@ internal sealed class ChromeWindowSession : IDisposable
         _originalStyle = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GwlStyle).ToInt64();
         if (_originalStyle == 0)
         {
-            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Chrome's window style could not be read.");
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "The browser window style could not be read.");
         }
 
         if (!NativeMethods.GetWindowRect(handle, out _originalBounds))
         {
-            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Chrome's initial window bounds could not be read.");
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "The browser's initial window bounds could not be read.");
         }
 
         _insets = ChromeContentLocator.FindInsets(handle, _originalBounds);
@@ -129,7 +129,7 @@ internal sealed class ChromeWindowSession : IDisposable
         var error = Marshal.GetLastPInvokeError();
         if (previous == 0 && error != 0)
         {
-            throw new Win32Exception(error, "Chrome's caption could not be removed. Ensure Chrome is not running as administrator.");
+            throw new Win32Exception(error, "The browser caption could not be removed. Ensure the browser is not running as administrator.");
         }
 
         if (!NativeMethods.SetWindowPos(
