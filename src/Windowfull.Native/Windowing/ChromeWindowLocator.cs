@@ -47,7 +47,7 @@ internal sealed class ChromeWindowLocator
         try
         {
             using var process = Process.GetProcessById((int)processId);
-            return string.Equals(process.ProcessName, "chrome", StringComparison.OrdinalIgnoreCase);
+            return BrowserProcessClassifier.IsSupported(process.ProcessName);
         }
         catch
         {

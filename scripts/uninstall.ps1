@@ -33,4 +33,4 @@ if (Test-Path -LiteralPath $diagnosticRoot) {
 }
 
 Write-Host 'Windowfull native files and diagnostics were removed.' -ForegroundColor Green
-Write-Host 'Remove Windowfull from chrome://extensions to finish uninstalling.'
+Write-Host 'Remove Windowfull from chrome://extensions or brave://extensions to finish uninstalling.'

@@ -8,7 +8,7 @@
     <AssemblyName>Windowfull.Native</AssemblyName>
     <RootNamespace>Windowfull.Native</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Craig Russell and contributors</Authors>
     <Description>Native window and overlay companion for Windowfull.</Description>
   </PropertyGroup>

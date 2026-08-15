@@ -26,7 +26,7 @@ if (-not (Test-Path -LiteralPath $nativeSource)) {
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $extensionSource 'manifest.json'))) {
-    throw "The Chrome extension was not found at '$extensionSource'."
+    throw "The browser extension was not found at '$extensionSource'."
 }
 
 New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
@@ -55,10 +55,10 @@ Set-Item -Path $registryPath -Value $hostManifestPath
 
 Write-Host ''
 Write-Host 'Windowfull native companion installed.' -ForegroundColor Green
-Write-Host '1. Open chrome://extensions'
+Write-Host '1. Open chrome://extensions in Chrome or brave://extensions in Brave'
 Write-Host '2. Enable Developer mode'
 Write-Host '3. Choose Load unpacked and select:'
 Write-Host "   $installedExtension" -ForegroundColor Cyan
-Write-Host '4. Use Ctrl+Shift+F from a normal Chrome tab'
+Write-Host '4. Use Ctrl+Shift+F from a normal Chrome or Brave tab'
 Write-Host ''
 Write-Host "Expected extension ID: $extensionId"

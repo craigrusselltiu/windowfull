@@ -6,61 +6,72 @@ using System.Windows.Forms;
 const long WsCaption = 0x00C00000L;
 var repoRoot = FindRepoRoot();
 var artifacts = Path.Combine(repoRoot, "artifacts");
-var extension = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Programs",
-    "Windowfull",
-    "extension");
-var chrome = FindChrome();
-var profile = Path.Combine(Path.GetTempPath(), $"windowfull-e2e-{Guid.NewGuid():N}");
+var extension = FindExtension(repoRoot);
+var browser = FindBrowser();
+var browserName = string.Equals(Path.GetFileNameWithoutExtension(browser), "brave", StringComparison.OrdinalIgnoreCase)
+    ? "Brave"
+    : "Chrome";
+var artifactPrefix = browserName.ToLowerInvariant();
+var profile = Path.Combine(Path.GetTempPath(), $"windowfull-e2e-{artifactPrefix}-{Guid.NewGuid():N}");
 Directory.CreateDirectory(profile);
 
-Process? chromeProcess = null;
+Process? browserProcess = null;
 var succeeded = false;
 
 try
 {
-    var bootstrap = StartChrome(chrome, extension, profile, "about:blank");
-    WaitForChromeWindow(bootstrap, TimeSpan.FromSeconds(15));
+    var bootstrap = StartBrowser(browser, extension, profile, "about:blank");
+    WaitForBrowserWindow(bootstrap, TimeSpan.FromSeconds(15));
     Thread.Sleep(3000);
-    StopChrome(bootstrap);
+    StopBrowser(bootstrap);
     Thread.Sleep(1000);
 
     var initialNativeIds = Process.GetProcessesByName("Windowfull.Native").Select(process => process.Id).ToHashSet();
-    chromeProcess = StartChrome(
-        chrome,
+    browserProcess = StartBrowser(
+        browser,
         extension,
         profile,
         "chrome-extension://jiaciipfmjgneklofnfkfghhbdiogddn/e2e.html");
-    var handle = WaitForChromeWindow(chromeProcess, TimeSpan.FromSeconds(15));
+    var handle = WaitForBrowserWindow(browserProcess, TimeSpan.FromSeconds(15));
+    var initialBrowserHandles = FindBrowserWindows(browserProcess.Id).ToHashSet();
     var normalStyle = Native.GetWindowLongPtr(handle, -16).ToInt64();
-    Require((normalStyle & WsCaption) != 0, "The starting Chrome window did not have WS_CAPTION.");
+    Require((normalStyle & WsCaption) != 0, $"The starting {browserName} window did not have WS_CAPTION.");
+
+    Process? nativeProcess = null;
+    Require(
+        WaitUntil(() =>
+        {
+            nativeProcess = Process.GetProcessesByName("Windowfull.Native")
+                .FirstOrDefault(process => !initialNativeIds.Contains(process.Id));
+            return nativeProcess is not null;
+        }, TimeSpan.FromSeconds(10)),
+        $"{browserName} did not launch a Windowfull native host. Confirm that the test extension was loaded.");
 
     var entered = WaitUntil(() =>
     {
-        handle = FindChromeWindow(chromeProcess.Id);
-        return handle != 0 && (Native.GetWindowLongPtr(handle, -16).ToInt64() & WsCaption) == 0;
+        handle = FindBrowserWindows(browserProcess.Id)
+            .FirstOrDefault(candidate =>
+                !initialBrowserHandles.Contains(candidate)
+                && (Native.GetWindowLongPtr(candidate, -16).ToInt64() & WsCaption) == 0);
+        return handle != 0;
     }, TimeSpan.FromSeconds(10));
     Require(entered, "Windowfull did not remove WS_CAPTION after Ctrl+Shift+F.");
     var rootBounds = GetWindowBounds(handle);
     var contentRegion = GetRegionBounds(handle);
-    Require(contentRegion.Top >= 20, "Windowfull did not crop Chrome's painted title strip.");
+    Require(contentRegion.Top >= 20, $"Windowfull did not crop {browserName}'s painted title strip.");
     Require(
         contentRegion.Left > 0
         && contentRegion.Right < rootBounds.Width
         && contentRegion.Bottom < rootBounds.Height,
-        "Windowfull did not crop Chrome's remaining frame edges.");
+        $"Windowfull did not crop {browserName}'s remaining frame edges.");
     Thread.Sleep(200);
-    CaptureWindow(handle, Path.Combine(artifacts, "windowfull-entered-window.png"));
+    CaptureWindow(handle, Path.Combine(artifacts, $"{artifactPrefix}-windowfull-entered-window.png"));
 
-    var nativeProcess = Process.GetProcessesByName("Windowfull.Native")
-        .FirstOrDefault(process => !initialNativeIds.Contains(process.Id))
-        ?? throw new InvalidOperationException("Chrome did not launch a Windowfull native host.");
     Require(
-        WaitUntil(() => CountControlWindows(nativeProcess.Id) > 0, TimeSpan.FromSeconds(4)),
+        WaitUntil(() => CountControlWindows(nativeProcess!.Id) > 0, TimeSpan.FromSeconds(4)),
         "The native overlay did not become visible.");
-    WaitUntil(() => DescribeVisibleWindows(nativeProcess.Id).Count >= 2, TimeSpan.FromSeconds(2));
-    var visibleNativeWindows = DescribeVisibleWindows(nativeProcess.Id);
+    WaitUntil(() => DescribeVisibleWindows(nativeProcess!.Id).Count >= 2, TimeSpan.FromSeconds(2));
+    var visibleNativeWindows = DescribeVisibleWindows(nativeProcess!.Id);
     Require(
         visibleNativeWindows.Count >= 2,
         $"The invisible resize ring did not become active. Native windows: {string.Join(", ", visibleNativeWindows)}");
@@ -74,40 +85,43 @@ try
         "The overlay restore control did not return to the previous bounds.");
 
     Require(
-        WaitUntil(() => CountControlWindows(nativeProcess.Id) == 0, TimeSpan.FromSeconds(6)),
+        WaitUntil(() => CountControlWindows(nativeProcess!.Id) == 0, TimeSpan.FromSeconds(6)),
         "Ctrl+Shift+H did not hide the overlay.");
 
     Require(
-        WaitUntil(() => CountControlWindows(nativeProcess.Id) > 0, TimeSpan.FromSeconds(5)),
+        WaitUntil(() => CountControlWindows(nativeProcess!.Id) > 0, TimeSpan.FromSeconds(5)),
         "Ctrl+Shift+H did not restore the overlay.");
 
     var restored = WaitUntil(() =>
     {
-        handle = FindChromeWindow(chromeProcess.Id);
-        return handle != 0 && (Native.GetWindowLongPtr(handle, -16).ToInt64() & WsCaption) != 0;
+        handle = FindBrowserWindows(browserProcess.Id)
+            .FirstOrDefault(candidate =>
+                initialBrowserHandles.Contains(candidate)
+                && (Native.GetWindowLongPtr(candidate, -16).ToInt64() & WsCaption) != 0);
+        return handle != 0;
     }, TimeSpan.FromSeconds(10));
     Require(restored, "Windowfull did not restore WS_CAPTION after the second Ctrl+Shift+F.");
-    CaptureWindow(handle, Path.Combine(artifacts, "windowfull-restored-window.png"));
+    CaptureWindow(handle, Path.Combine(artifacts, $"{artifactPrefix}-windowfull-restored-window.png"));
 
-    Console.WriteLine("PASS Chrome popup caption removed");
+    Console.WriteLine($"PASS {browserName} popup caption removed");
     Console.WriteLine("PASS overlay visible and owned by native host");
     Console.WriteLine("PASS overlay maximize and restore controls");
     Console.WriteLine("PASS invisible edge resize ring active");
     Console.WriteLine("PASS controls hide and restore shortcut");
-    Console.WriteLine("PASS tab returned to a captioned Chrome window");
+    Console.WriteLine($"PASS tab returned to a captioned {browserName} window");
     succeeded = true;
 }
 catch
 {
-    CaptureDesktop(Path.Combine(artifacts, "windowfull-failed.png"));
-    Console.Error.WriteLine($"Isolated Chrome profile retained for diagnosis: {profile}");
+    CaptureDesktop(Path.Combine(artifacts, $"{artifactPrefix}-windowfull-failed.png"));
+    Console.Error.WriteLine($"Isolated {browserName} profile retained for diagnosis: {profile}");
     throw;
 }
 finally
 {
-    if (chromeProcess is not null)
+    if (browserProcess is not null)
     {
-        StopChrome(chromeProcess);
+        StopBrowser(browserProcess);
     }
 
     if (Directory.Exists(profile) && succeeded)
@@ -129,11 +143,38 @@ static string FindRepoRoot()
     return current?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
 }
 
-static string FindChrome()
+static string FindExtension(string repoRoot)
 {
-    var overridePath = Environment.GetEnvironmentVariable("WINDOWFULL_CHROME_PATH");
-    if (!string.IsNullOrWhiteSpace(overridePath) && File.Exists(overridePath))
+    var overridePath = Environment.GetEnvironmentVariable("WINDOWFULL_EXTENSION_PATH");
+    var extension = string.IsNullOrWhiteSpace(overridePath)
+        ? Path.Combine(repoRoot, "extension")
+        : overridePath;
+
+    if (!File.Exists(Path.Combine(extension, "manifest.json"))
+        || !File.Exists(Path.Combine(extension, "e2e.html")))
     {
+        throw new DirectoryNotFoundException(
+            $"The test-enabled Windowfull extension was not found at '{extension}'.");
+    }
+
+    return extension;
+}
+
+static string FindBrowser()
+{
+    foreach (var variableName in new[] { "WINDOWFULL_BROWSER_PATH", "WINDOWFULL_CHROME_PATH" })
+    {
+        var overridePath = Environment.GetEnvironmentVariable(variableName);
+        if (string.IsNullOrWhiteSpace(overridePath))
+        {
+            continue;
+        }
+
+        if (!File.Exists(overridePath))
+        {
+            throw new FileNotFoundException($"{variableName} points to a missing browser executable.", overridePath);
+        }
+
         return overridePath;
     }
 
@@ -141,18 +182,21 @@ static string FindChrome()
     {
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google", "Chrome", "Application", "chrome.exe"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Google", "Chrome", "Application", "chrome.exe"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "Application", "chrome.exe")
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "Application", "chrome.exe"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BraveSoftware", "Brave-Browser", "Application", "brave.exe")
     };
 
     return candidates.FirstOrDefault(File.Exists)
-        ?? throw new FileNotFoundException("Google Chrome was not found.");
+        ?? throw new FileNotFoundException("Google Chrome or Brave was not found.");
 }
 
-static Process StartChrome(string chrome, string extension, string profile, string url)
+static Process StartBrowser(string browser, string extension, string profile, string url)
 {
     var startInfo = new ProcessStartInfo
     {
-        FileName = chrome,
+        FileName = browser,
         UseShellExecute = false
     };
     startInfo.ArgumentList.Add($"--user-data-dir={profile}");
@@ -165,10 +209,10 @@ static Process StartChrome(string chrome, string extension, string profile, stri
     startInfo.ArgumentList.Add("--window-size=1000,700");
     startInfo.ArgumentList.Add("--window-position=120,100");
     startInfo.ArgumentList.Add(url);
-    return Process.Start(startInfo) ?? throw new InvalidOperationException("Chrome did not start.");
+    return Process.Start(startInfo) ?? throw new InvalidOperationException("The browser did not start.");
 }
 
-static void StopChrome(Process process)
+static void StopBrowser(Process process)
 {
     process.Refresh();
     if (process.HasExited)
@@ -184,20 +228,26 @@ static void StopChrome(Process process)
     }
 }
 
-static nint WaitForChromeWindow(Process process, TimeSpan timeout)
+static nint WaitForBrowserWindow(Process process, TimeSpan timeout)
 {
     nint handle = 0;
-    if (!WaitUntil(() => (handle = FindChromeWindow(process.Id)) != 0, timeout))
+    if (!WaitUntil(() => (handle = FindBrowserWindow(process.Id)) != 0, timeout))
     {
-        throw new TimeoutException("The isolated Chrome window did not appear.");
+        throw new TimeoutException("The isolated browser window did not appear.");
     }
 
     return handle;
 }
 
-static nint FindChromeWindow(int processId)
+static nint FindBrowserWindow(int processId)
 {
     var foreground = Native.GetForegroundWindow();
+    var matches = FindBrowserWindows(processId);
+    return matches.Contains(foreground) ? foreground : matches.FirstOrDefault();
+}
+
+static IReadOnlyList<nint> FindBrowserWindows(int processId)
+{
     var matches = new List<nint>();
     Native.EnumWindows((handle, _) =>
     {
@@ -210,7 +260,7 @@ static nint FindChromeWindow(int processId)
         return true;
     }, 0);
 
-    return matches.Contains(foreground) ? foreground : matches.FirstOrDefault();
+    return matches;
 }
 
 static int CountControlWindows(int processId)
@@ -283,13 +333,13 @@ static void CaptureDesktop(string path)
 
 static void CaptureWindow(nint handle, string path)
 {
-    Require(Native.GetWindowRect(handle, out var bounds), "The Chrome window bounds could not be captured.");
+    Require(Native.GetWindowRect(handle, out var bounds), "The browser window bounds could not be captured.");
     using var bitmap = new Bitmap(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
     using var graphics = Graphics.FromImage(bitmap);
     var deviceContext = graphics.GetHdc();
     try
     {
-        Require(Native.PrintWindow(handle, deviceContext, 2), "Chrome did not render its diagnostic capture.");
+        Require(Native.PrintWindow(handle, deviceContext, 2), "The browser did not render its diagnostic capture.");
     }
     finally
     {
@@ -312,7 +362,7 @@ static void CaptureWindow(nint handle, string path)
 
 static System.Drawing.Rectangle GetWindowBounds(nint handle)
 {
-    Require(Native.GetWindowRect(handle, out var bounds), "The Chrome window bounds could not be read.");
+    Require(Native.GetWindowRect(handle, out var bounds), "The browser window bounds could not be read.");
     return System.Drawing.Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
 }
 

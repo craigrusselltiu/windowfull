@@ -8,6 +8,8 @@ var tests = new (string Name, Func<Task> Run)[]
 {
     ("native transport round-trips a request", TransportRoundTrip),
     ("native transport rejects oversized messages", TransportRejectsOversizedMessage),
+    ("browser classifier accepts Chrome and Brave", BrowserClassifierAcceptsSupportedBrowsers),
+    ("browser classifier rejects unsupported Chromium browsers", BrowserClassifierRejectsUnsupportedBrowsers),
     ("window matcher excludes the prepared snapshot", MatcherExcludesSnapshot),
     ("window matcher prefers the foreground candidate", MatcherPrefersForeground),
     ("window matcher rejects implausible bounds", MatcherRejectsDistantWindow)
@@ -67,6 +69,24 @@ static async Task TransportRejectsOversizedMessage()
     var transport = new NativeMessageTransport(input, output);
 
     await ThrowsAsync<InvalidDataException>(() => transport.ReadAsync());
+}
+
+static Task BrowserClassifierAcceptsSupportedBrowsers()
+{
+    True(BrowserProcessClassifier.IsSupported("chrome"), "Chrome should be supported.");
+    True(BrowserProcessClassifier.IsSupported("CHROME"), "Chrome matching should ignore casing.");
+    True(BrowserProcessClassifier.IsSupported("brave"), "Brave should be supported.");
+    True(BrowserProcessClassifier.IsSupported("BRAVE"), "Brave matching should ignore casing.");
+    return Task.CompletedTask;
+}
+
+static Task BrowserClassifierRejectsUnsupportedBrowsers()
+{
+    True(!BrowserProcessClassifier.IsSupported("msedge"), "Edge should remain unsupported.");
+    True(!BrowserProcessClassifier.IsSupported("vivaldi"), "Vivaldi should remain unsupported.");
+    True(!BrowserProcessClassifier.IsSupported("chromium"), "Generic Chromium should remain unsupported.");
+    True(!BrowserProcessClassifier.IsSupported("not-a-browser"), "Arbitrary processes must be rejected.");
+    return Task.CompletedTask;
 }
 
 static Task MatcherExcludesSnapshot()
